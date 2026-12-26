@@ -5,7 +5,7 @@
   const read = () => { try { const value = JSON.parse(localStorage.getItem(course.storageKey) || '{}'); return value && typeof value === 'object' ? value : {}; } catch (_) { return {}; } };
   const write = value => { try { localStorage.setItem(course.storageKey, JSON.stringify(value)); return true; } catch (_) { return false; } };
   const moduleForPage = () => course.modules.find(module => location.pathname.endsWith(module.file));
-  const lessonIds = module => Array.from({ length: module.count }, (_, index) => `${module.prefix}${index + 1}`);
+  const lessonIds = module => { const removed = module.removed || []; return Array.from({ length: module.count + removed.length }, (_, index) => index + 1).filter(number => !removed.includes(number)).map(number => `${module.prefix}${number}`); };
   const counts = (module, progress = read()) => { const total = module.count; const done = lessonIds(module).filter(id => progress[keyFor(module, id)]).length; return { total, done, percent: total ? Math.round(done / total * 100) : 0 }; };
   const overall = progress => course.modules.reduce((total, module) => { const value = counts(module, progress); total.done += value.done; total.total += value.total; return total; }, { done: 0, total: 0 });
   window.getNextIncompleteLesson = () => { const progress = read(); for (const module of course.modules) { const incomplete = lessonIds(module).find(id => !progress[keyFor(module, id)]); if (incomplete) return `${module.file}#${incomplete}`; } return null; };
@@ -25,9 +25,9 @@
       const pagination = document.createElement('nav'); pagination.className = 'lesson-pagination'; pagination.setAttribute('aria-label', 'Lesson navigation');
       const links = [];
       if (index > 0) { const num = numberFor(sections[index - 1]); links.push(`<a href="#${sections[index - 1].id}">← Previous: ${num ? num + ' ' : ''}${cleanTitle(sections[index - 1])}</a>`); }
-      else { const previousModule = course.modules[module.number - 2]; if (previousModule) links.push(`<a href="${previousModule.file}#${previousModule.prefix}${previousModule.count}">← Previous: Module ${previousModule.number} — ${previousModule.title}</a>`); }
+      else { const previousModule = course.modules[module.number - 2]; if (previousModule) links.push(`<a href="${previousModule.file}#${lessonIds(previousModule).pop()}">← Previous: Module ${previousModule.number} — ${previousModule.title}</a>`); }
       if (index < sections.length - 1) { const num = numberFor(sections[index + 1]); links.push(`<a href="#${sections[index + 1].id}">Next: ${num ? num + ' ' : ''}${cleanTitle(sections[index + 1])} →</a>`); }
-      else { const nextModule = course.modules[module.number]; if (nextModule) links.push(`<a href="${nextModule.file}#${nextModule.prefix}1">Next: Module ${nextModule.number} — ${nextModule.title} →</a>`); }
+      else { const nextModule = course.modules[module.number]; if (nextModule) links.push(`<a href="${nextModule.file}#${lessonIds(nextModule)[0]}">Next: Module ${nextModule.number} — ${nextModule.title} →</a>`); }
       if (links.length) { pagination.innerHTML = links.join(''); section.append(pagination); }
     });
     function updateSidebar() {
